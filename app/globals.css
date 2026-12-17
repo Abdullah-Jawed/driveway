@@ -1,26 +1,337 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Light theme only: the `dark:` variant is bound to a `.dark` ancestor that we
+   never render, so the OS colour scheme can never flip the UI. */
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-heading: var(--font-sans);
+
+  /* ---- Driveway Detail brand blue scale (brand = 600 = #0C62C5) ---- */
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-brand-950: var(--brand-950);
+
+  /* ---- Status accents ---- */
+  --color-status-pending: var(--status-pending);
+  --color-status-pending-bg: var(--status-pending-bg);
+  --color-status-pending-fg: var(--status-pending-fg);
+  --color-status-reschedule: var(--status-reschedule);
+  --color-status-reschedule-bg: var(--status-reschedule-bg);
+  --color-status-reschedule-fg: var(--status-reschedule-fg);
+  --color-status-done: var(--status-done);
+  --color-status-done-bg: var(--status-done-bg);
+  --color-status-done-fg: var(--status-done-fg);
+  --color-status-cancelled: var(--status-cancelled);
+  --color-status-cancelled-bg: var(--status-cancelled-bg);
+  --color-status-cancelled-fg: var(--status-cancelled-fg);
+  --color-status-paid: var(--status-paid);
+  --color-status-paid-bg: var(--status-paid-bg);
+  --color-status-paid-fg: var(--status-paid-fg);
+  --color-status-unpaid: var(--status-unpaid);
+  --color-status-unpaid-bg: var(--status-unpaid-bg);
+  --color-status-unpaid-fg: var(--status-unpaid-fg);
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-app-canvas: var(--app-canvas);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --shadow-card: 0 1px 2px 0 rgb(12 34 68 / 0.06), 0 4px 16px -6px rgb(12 34 68 / 0.10);
+  --shadow-card-hover: 0 2px 4px 0 rgb(12 34 68 / 0.06), 0 12px 28px -8px rgb(12 34 68 / 0.14);
+  --shadow-fab: 0 8px 24px -6px rgb(12 98 197 / 0.5);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  /* Brand blue scale */
+  --brand-50: #eff6ff;
+  --brand-100: #dbeafe;
+  --brand-200: #bedbff;
+  --brand-300: #93c5fd;
+  --brand-400: #5ea8f7;
+  --brand-500: #2a81e0;
+  --brand-600: #0c62c5; /* brand */
+  --brand-700: #0a4fa0;
+  --brand-800: #0b407f;
+  --brand-900: #0c3665;
+  --brand-950: #082444;
+
+  /* Status accents */
+  --status-pending: #f59e0b;
+  --status-pending-bg: #fef3c7;
+  --status-pending-fg: #92400e;
+  --status-reschedule: #f97316;
+  --status-reschedule-bg: #ffedd5;
+  --status-reschedule-fg: #9a3412;
+  --status-done: #16a34a;
+  --status-done-bg: #dcfce7;
+  --status-done-fg: #166534;
+  --status-cancelled: #64748b;
+  --status-cancelled-bg: #f1f5f9;
+  --status-cancelled-fg: #334155;
+  --status-paid: #16a34a;
+  --status-paid-bg: #dcfce7;
+  --status-paid-fg: #166534;
+  --status-unpaid: #dc2626;
+  --status-unpaid-bg: #fee2e2;
+  --status-unpaid-fg: #991b1b;
+
+  /* shadcn tokens mapped onto blue + slate neutrals */
+  --background: #ffffff;
+  --foreground: #0f172a; /* slate-900 */
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: var(--brand-600);
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9; /* slate-100 */
+  --secondary-foreground: #0f172a;
+  --muted: #f8fafc; /* slate-50 */
+  /* slate-600, not 500: secondary text now sits on a tinted canvas as well as
+     on white, and slate-500 fell under 4.5:1 there. */
+  --muted-foreground: #475569;
+  --accent: var(--brand-50);
+  --accent-foreground: var(--brand-700);
+  --destructive: #dc2626;
+  /* slate-200 was invisible on a bright screen: every card, field and divider
+     ran into the page. These are slate-300 and a shade past it for fields,
+     which is where a 1px line starts to read as an edge. */
+  --border: #cbd5e1; /* slate-300 */
+  --input: #94a3b8; /* slate-400 — a field edge has to beat a divider */
+  /* The page behind the cards. White cards on a white page have no edge to
+     see; a faint blue-grey canvas gives every surface one. */
+  --app-canvas: #f4f7fb;
+  --ring: var(--brand-500);
+
+  /* The brand blue as a gradient: the logo's own #0C62C5 deepened at one
+     corner and opened into a lighter sky blue at the other. Filled brand
+     surfaces use this; text, borders and rings stay the flat colour, where a
+     gradient only muddies contrast. */
+  --brand-gradient: linear-gradient(135deg, #0a4f9e 0%, #0c62c5 45%, #2f9bea 100%);
+  --brand-gradient-soft: linear-gradient(135deg, #eff6ff 0%, #e0efff 55%, #ddf2fe 100%);
+
+  --chart-1: var(--brand-600);
+  --chart-2: var(--brand-400);
+  --chart-3: var(--brand-800);
+  --chart-4: #93c5fd;
+  --chart-5: #0ea5e9;
+
+  --radius: 0.75rem;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: var(--brand-600);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--brand-50);
+  --sidebar-accent-foreground: var(--brand-700);
+  --sidebar-border: #cbd5e1;
+  --sidebar-ring: var(--brand-400);
+
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  /* One focus ring for the whole app, thick enough to find on a bright screen.
+     Only keyboard focus draws it, so a mouse click never leaves a halo. */
+  *:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  html {
+    @apply font-sans;
+    /* iOS: never zoom the page when a form field takes focus. */
+    -webkit-text-size-adjust: 100%;
+    /* Keep the scrollbar lane reserved at all times. Radix locks body scroll
+       while a drawer or dialog is open; without this the scrollbar vanishes
+       and the whole page jumps sideways.
+       `overflow-y: scroll` (not only `scrollbar-gutter`) is what makes it
+       hold: the gutter is a property of whichever element owns the viewport
+       scrollbar, and `overflow: hidden` on <body> takes that ownership away
+       from <html> unless <html> scrolls in its own right. */
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  /* iOS zooms any input whose font-size is below 16px. */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
+  /* Respect users who ask for less motion. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility card-surface {
+  @apply rounded-xl border border-border bg-card shadow-[var(--shadow-card)];
+}
+
+/**
+ * The moment a skeleton is replaced by real rows. Without it the content
+ * snaps in and the eye reads a flicker; 260ms of fade and 4px of travel reads
+ * as the page settling. The reduced-motion rule above turns it off.
+ */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility reveal {
+  animation: reveal 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Filled brand surfaces: buttons, the FAB, the progress bar. */
+@utility brand-gradient {
+  background-image: var(--brand-gradient);
+}
+
+/* The same ramp at tint strength, for panels and avatars. */
+@utility brand-gradient-soft {
+  background-image: var(--brand-gradient-soft);
+}
+
+/* Comfortable tap target on touch devices (>= 44px as per iOS HIG). */
+@utility tap-target {
+  @apply min-h-11 min-w-11;
+}
+
+/* ---- Branded splash (components/preloader.tsx) ---- */
+@keyframes splash-bar {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+/* Radix sets this while scroll is locked and compensates for the scrollbar by
+   putting 15px of margin on <body>. The gutter above already holds that space,
+   so the compensation only shoves the page sideways. `html body` outranks the
+   library's own `body[data-scroll-locked]` rule, which is injected into <head>
+   after this stylesheet and would otherwise win on order. */
+html body[data-scroll-locked] {
+  padding-right: 0 !important;
+  margin-right: 0 !important;
+}
+
+/* Set by the blocking snippet when the splash was already shown this session. */
+.splash-seen .dd-splash {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------------------
+   FullCalendar, in the dashboard's own colours.
+
+   v7 themes own the event fill, so a per-event backgroundColor is ignored;
+   the theme reads `--fc-classic-event` instead. Setting that variable on the
+   event element itself beats the palette's value on :root, whatever the layer
+   order, because an element's own declaration always outranks an inherited one.
+   --------------------------------------------------------------------------- */
+.calendar-shell {
+  --fc-classic-primary: var(--brand-600);
+  --fc-classic-primary-foreground: #ffffff;
+  --fc-classic-border: var(--border);
+  --fc-classic-today: #0c62c510;
+  --fc-classic-now: var(--status-unpaid);
+  --fc-classic-foreground: var(--foreground);
+  --fc-classic-muted-foreground: #64748b;
+  --fc-classic-event-radius: 0.625rem;
+  --fc-classic-event-font-size: 0.75rem;
+  --fc-classic-event-padding: 0.25rem 0.375rem;
+  --fc-classic-day-header-font-size: 0.75rem;
+  --fc-classic-day-number-font-size: 0.8125rem;
+}
+
+.calendar-shell .booking-status-pending {
+  --fc-classic-event: var(--status-pending-bg);
+  --fc-classic-event-contrast: var(--status-pending-fg);
+  border-color: var(--status-pending);
+}
+
+.calendar-shell .booking-status-reschedule {
+  --fc-classic-event: var(--status-reschedule-bg);
+  --fc-classic-event-contrast: var(--status-reschedule-fg);
+  border-color: var(--status-reschedule);
+}
+
+.calendar-shell .booking-status-done {
+  --fc-classic-event: var(--status-done-bg);
+  --fc-classic-event-contrast: var(--status-done-fg);
+  border-color: var(--status-done);
+}
+
+.calendar-shell .booking-status-cancelled {
+  --fc-classic-event: var(--status-cancelled-bg);
+  --fc-classic-event-contrast: var(--status-cancelled-fg);
+  border-color: var(--status-cancelled);
+  text-decoration: line-through;
 }
