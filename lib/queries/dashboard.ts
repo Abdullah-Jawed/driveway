@@ -61,7 +61,11 @@ export type CountrySummary = {
   todayJobs: BookingLite[];
   tomorrowJobs: BookingLite[];
   weekJobs: number;
+  weekDone: number;
+  weekLeft: number;
   weekBooked: number;
+  /** Jobs done and still unpaid — the count behind `outstanding`. */
+  outstandingJobs: number;
   months: MonthPoint[];
   cities: { city: string; jobs: number }[];
 };
@@ -169,7 +173,10 @@ export const getDashboardData = cache(async (): Promise<DashboardData> => {
       todayJobs: [],
       tomorrowJobs: [],
       weekJobs: 0,
+      weekDone: 0,
+      weekLeft: 0,
       weekBooked: 0,
+      outstandingJobs: 0,
       months,
       cities: [],
     };
@@ -186,7 +193,10 @@ export const getDashboardData = cache(async (): Promise<DashboardData> => {
       if (row.job_status !== "cancelled") {
         summary.booked += amount;
         if (row.payment_status === "paid") summary.collected += amount;
-        if (row.job_status === "done" && row.payment_status === "unpaid") summary.outstanding += amount;
+        if (row.job_status === "done" && row.payment_status === "unpaid") {
+          summary.outstanding += amount;
+          summary.outstandingJobs += 1;
+        }
         // "Upcoming" is the sheet's own meaning: still to be done.
         if (row.job_status === "pending") summary.upcoming += amount;
 
@@ -205,6 +215,8 @@ export const getDashboardData = cache(async (): Promise<DashboardData> => {
       if (row.booking_date >= weekStart && row.booking_date <= weekEnd && row.job_status !== "cancelled") {
         summary.weekJobs += 1;
         summary.weekBooked += amount;
+        if (row.job_status === "done") summary.weekDone += 1;
+        else summary.weekLeft += 1;
       }
     }
 

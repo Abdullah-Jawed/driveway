@@ -6,7 +6,7 @@ import { DayPlanCard } from "@/components/dashboard/day-plan-card";
 import { JobListCard } from "@/components/dashboard/job-list";
 import { RevenueChart } from "@/components/dashboard/revenue-chart";
 import { SlotChecker } from "@/components/dashboard/slot-checker";
-import { CountryStats } from "@/components/dashboard/stat-cards";
+import { CountryJobStats, CountryMoney } from "@/components/dashboard/stat-cards";
 import { StatusMix } from "@/components/dashboard/status-mix";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
@@ -49,7 +49,7 @@ async function DashboardContent() {
         </div>
       </section>
 
-      {/* -------- Money, one block per currency --------------------------- */}
+      {/* -------- Jobs first, then the money, one block per country ------- */}
       {data.countries.map((summary) => (
         <section key={summary.country} className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -57,11 +57,13 @@ async function DashboardContent() {
               {summary.country} · {summary.currency}
             </h2>
             <p className="text-xs text-muted-foreground">
-              {formatMoney(summary.weekBooked, summary.currency)} booked this week
+              {summary.weekJobs} {summary.weekJobs === 1 ? "job" : "jobs"} this week ·{" "}
+              {formatMoney(summary.weekBooked, summary.currency)}
             </p>
           </div>
 
-          <CountryStats summary={summary} />
+          <CountryJobStats summary={summary} />
+          <CountryMoney summary={summary} />
 
           <div className="grid gap-3 lg:grid-cols-3">
             <div className="card-surface p-4 lg:col-span-2">
@@ -134,7 +136,7 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        description="Today, this week and the money — each country on its own numbers."
+        description="How many jobs, how they are going, and the money behind them — each country on its own numbers."
         actions={
           <Button asChild>
             <Link href="/bookings/new">New booking</Link>

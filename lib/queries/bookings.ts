@@ -55,12 +55,26 @@ export type CurrencySummary = {
   outstanding: number;
 };
 
+/**
+ * How many jobs, by state. Counts — unlike money — are safe to add across
+ * NZD and USD, and they are what the day is actually run on.
+ */
+export type JobCounts = {
+  pending: number;
+  done: number;
+  reschedule: number;
+  cancelled: number;
+  /** Done and still unpaid: the jobs whose money needs chasing. */
+  unpaid: number;
+};
+
 export type BookingListResult = {
   rows: BookingRow[];
   total: number;
   page: number;
   pageCount: number;
   summaries: CurrencySummary[];
+  counts: JobCounts;
 };
 
 type BookingsClient = Awaited<ReturnType<typeof createClient>>;
@@ -141,6 +155,7 @@ export async function listBookings(filters: BookingFilters): Promise<BookingList
   if (totalsResult.error) throw new Error(`Could not total bookings: ${totalsResult.error.message}`);
 
   const buckets = new Map<CurrencyCode, CurrencySummary>();
+  const counts: JobCounts = { pending: 0, done: 0, reschedule: 0, cancelled: 0, unpaid: 0 };
 
   for (const row of (totalsResult.data ?? []) as unknown as TotalsRow[]) {
     const currency = row.currency;
@@ -154,6 +169,8 @@ export async function listBookings(filters: BookingFilters): Promise<BookingList
 
     const amount = Number(row.total_amount) || 0;
     bucket.count += 1;
+    counts[row.job_status] += 1;
+    if (row.job_status === "done" && row.payment_status === "unpaid") counts.unpaid += 1;
 
     // Cancelled jobs are counted but never carry money into the totals.
     if (row.job_status !== "cancelled") {
@@ -174,6 +191,7 @@ export async function listBookings(filters: BookingFilters): Promise<BookingList
     page: filters.page,
     pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
     summaries: [...buckets.values()].sort((a, b) => a.currency.localeCompare(b.currency)),
+    counts,
   };
 }
 

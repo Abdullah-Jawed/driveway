@@ -87,7 +87,7 @@ async function BookingsView({
       {/* `reveal` on the results only: the filter bar above must not blink
           every time one of its own chips is tapped. */}
       <div className="reveal space-y-5">
-        <SummaryStrip total={result.total} summaries={result.summaries} />
+        <SummaryStrip total={result.total} counts={result.counts} summaries={result.summaries} />
 
         {result.rows.length === 0 ? (
           <EmptyState
