@@ -48,13 +48,19 @@ export function LocationPicker({
   // state typed here is held locally until its first city is saved, which is
   // what makes a brand-new country usable: Australia -> Victoria -> Geelong.
   const [draftStates, setDraftStates] = useState<string[]>([]);
+  // Cities saved in this session. The tree comes from the server, so without
+  // these a city you just added would sit in the field unnamed until the next
+  // page load — looking for all the world as though nothing had happened.
+  const [addedCities, setAddedCities] = useState<CityEntry[]>([]);
 
   /** Flat list of every city with its parents — the index behind all three fields. */
   const cities = useMemo<CityEntry[]>(() => {
     const out: CityEntry[] = [];
+    const seen = new Set<string>();
     for (const country of tree.countries) {
       for (const state of country.states) {
         for (const city of state.cities) {
+          seen.add(key(country.name, state.name, city.name));
           out.push({
             country: country.name,
             countryCode: country.code,
@@ -66,8 +72,11 @@ export function LocationPicker({
         }
       }
     }
+    for (const entry of addedCities) {
+      if (!seen.has(key(entry.country, entry.state, entry.city))) out.push(entry);
+    }
     return out;
-  }, [tree]);
+  }, [tree, addedCities]);
 
   const pinnedKeys = useMemo(
     () => new Set(serviceAreas.map((area) => key(area.country, area.state, area.city))),
@@ -196,6 +205,10 @@ export function LocationPicker({
         toast.error(result.error);
         return;
       }
+      setAddedCities((current) => [
+        ...current,
+        { country, countryCode: null, state, stateCode: null, city: name, timezone: "" },
+      ]);
       onChange({ country, state, city: name });
       toast.success(`${name} added to ${state}`);
     });
