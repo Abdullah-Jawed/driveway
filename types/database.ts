@@ -6,7 +6,11 @@
 export type JobStatus = "pending" | "reschedule" | "done" | "cancelled";
 export type PaymentStatus = "paid" | "unpaid";
 export type CancellationReason = "cancelled_by_client" | "cancelled_by_technician";
-export type CurrencyCode = "NZD" | "USD";
+/**
+ * An ISO-4217 code. Not a union of two: a country carries its own currency
+ * now, so NZD, USD, AUD and whatever comes next are all just codes.
+ */
+export type CurrencyCode = string;
 export type BookingSource = "manual" | "whatsapp_paste" | "import";
 
 export type BookingAddon = {
@@ -65,8 +69,11 @@ export type BookingInsert = Omit<
   | "updated_by"
   | "deleted_at"
   | "source"
+  | "currency"
 > & {
   id?: string;
+  /** Left out: the trigger reads it off the country, so it is always right. */
+  currency?: CurrencyCode;
   booking_number?: number;
   created_at?: string;
   updated_at?: string;
@@ -83,6 +90,19 @@ export type ProfileRow = {
   display_name: string;
 } & Timestamps;
 
+/** A country we work in: its money, its dial code and its clock. */
+export type CountryRow = {
+  id: string;
+  name: string;
+  code: string | null;
+  currency: CurrencyCode;
+  phone_code: string;
+  /** The 0 a local number carries: "0" in NZ and AU, nothing in the US. */
+  trunk_prefix: string | null;
+  default_timezone: string;
+  sort_order: number;
+} & Timestamps;
+
 export type LocationRow = {
   id: string;
   country: string;
@@ -95,11 +115,13 @@ export type LocationRow = {
   created_at: string;
 };
 
+/** { "NZD": 230, "USD": 230 } — one default price per currency in use. */
+export type PriceMap = Record<string, number>;
+
 export type ServiceRow = {
   id: string;
   name: string;
-  default_price_nzd: number;
-  default_price_usd: number;
+  prices: PriceMap;
   is_active: boolean;
   sort_order: number;
 } & Timestamps;
@@ -107,8 +129,7 @@ export type ServiceRow = {
 export type AddonRow = {
   id: string;
   name: string;
-  price_nzd: number;
-  price_usd: number;
+  prices: PriceMap;
   is_active: boolean;
   sort_order: number;
 } & Timestamps;
@@ -172,6 +193,10 @@ export type Database = {
   public: {
     Tables: {
       profiles: TableDef<ProfileRow, Pick<ProfileRow, "id" | "display_name">>;
+      countries: TableDef<
+        CountryRow,
+        Omit<CountryRow, "id" | "created_at" | "updated_at"> & { id?: string; sort_order?: number }
+      >;
       locations: TableDef<LocationRow, Omit<LocationRow, "id" | "created_at" | "is_custom"> & {
         id?: string;
         is_custom?: boolean;
@@ -194,7 +219,6 @@ export type Database = {
       job_status: JobStatus;
       payment_status: PaymentStatus;
       cancellation_reason: CancellationReason;
-      currency_code: CurrencyCode;
       booking_source: BookingSource;
     };
     CompositeTypes: Record<string, never>;

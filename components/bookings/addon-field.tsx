@@ -4,9 +4,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CurrencyCode } from "@/types/database";
-import { CURRENCY_SYMBOL } from "@/lib/format";
+import { currencySymbol } from "@/lib/format";
 
-export type AddonOption = { id: string; name: string; price_nzd: number; price_usd: number };
+export type AddonOption = { id: string; name: string; prices: Record<string, number> };
 export type SelectedAddon = { name: string; price: number };
 
 export function AddonField({
@@ -22,7 +22,7 @@ export function AddonField({
 }) {
   const toggle = (option: AddonOption, checked: boolean) => {
     if (checked) {
-      const defaultPrice = currency === "NZD" ? option.price_nzd : option.price_usd;
+      const defaultPrice = option.prices?.[currency];
       onChange([...value, { name: option.name, price: Number(defaultPrice) || 0 }]);
     } else {
       onChange(value.filter((addon) => addon.name !== option.name));
@@ -63,7 +63,7 @@ export function AddonField({
             {selected ? (
               <div className="relative w-28">
                 <span className="absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">
-                  {CURRENCY_SYMBOL[currency]}
+                  {currencySymbol(currency)}
                 </span>
                 <Input
                   type="number"

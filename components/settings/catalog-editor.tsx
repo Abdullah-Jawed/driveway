@@ -17,8 +17,8 @@ import { cn } from "@/lib/utils";
 export type CatalogItem = {
   id?: string;
   name: string;
-  price_nzd?: number;
-  price_usd?: number;
+  /** Keyed by currency code: { NZD: 230, USD: 230 }. */
+  prices?: Record<string, number>;
   phone?: string;
   is_active: boolean;
 };
@@ -33,6 +33,7 @@ export function CatalogEditor({
   title,
   description,
   items,
+  currencies = [],
   priced = true,
   withPhone = false,
   namePlaceholder,
@@ -41,6 +42,8 @@ export function CatalogEditor({
   title: string;
   description: string;
   items: CatalogItem[];
+  /** The currencies in use — one price box each, so a new country brings its own. */
+  currencies?: string[];
   priced?: boolean;
   withPhone?: boolean;
   namePlaceholder: string;
@@ -57,7 +60,12 @@ export function CatalogEditor({
   const addRow = () => {
     setRows((current) => [
       ...current,
-      { name: "", price_nzd: 0, price_usd: 0, phone: "", is_active: true },
+      {
+        name: "",
+        prices: Object.fromEntries(currencies.map((code) => [code, 0])),
+        phone: "",
+        is_active: true,
+      },
     ]);
     setDirty(true);
   };
@@ -68,8 +76,11 @@ export function CatalogEditor({
       .map((row) => ({
         id: row.id,
         name: row.name.trim(),
-        price_nzd: priced ? Number(row.price_nzd) || 0 : undefined,
-        price_usd: priced ? Number(row.price_usd) || 0 : undefined,
+        prices: priced
+          ? Object.fromEntries(
+              currencies.map((code) => [code, Number(row.prices?.[code]) || 0]),
+            )
+          : undefined,
         phone: withPhone ? row.phone : undefined,
         is_active: row.is_active,
       }));
@@ -153,38 +164,29 @@ export function CatalogEditor({
                   </div>
                 ) : null}
 
-                {priced ? (
+                {priced && currencies.length > 0 ? (
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor={`${kind}-nzd-${index}`} className="text-xs">
-                        NZD
-                      </Label>
-                      <Input
-                        id={`${kind}-nzd-${index}`}
-                        type="number"
-                        min={0}
-                        step="1"
-                        inputMode="decimal"
-                        value={row.price_nzd ?? 0}
-                        onChange={(event) => update(index, { price_nzd: Number(event.target.value) })}
-                        className="h-11 rounded-xl"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor={`${kind}-usd-${index}`} className="text-xs">
-                        USD
-                      </Label>
-                      <Input
-                        id={`${kind}-usd-${index}`}
-                        type="number"
-                        min={0}
-                        step="1"
-                        inputMode="decimal"
-                        value={row.price_usd ?? 0}
-                        onChange={(event) => update(index, { price_usd: Number(event.target.value) })}
-                        className="h-11 rounded-xl"
-                      />
-                    </div>
+                    {currencies.map((code) => (
+                      <div key={code} className="space-y-1.5">
+                        <Label htmlFor={`${kind}-${code}-${index}`} className="text-xs">
+                          {code}
+                        </Label>
+                        <Input
+                          id={`${kind}-${code}-${index}`}
+                          type="number"
+                          min={0}
+                          step="1"
+                          inputMode="decimal"
+                          value={row.prices?.[code] ?? 0}
+                          onChange={(event) =>
+                            update(index, {
+                              prices: { ...row.prices, [code]: Number(event.target.value) },
+                            })
+                          }
+                          className="h-11 rounded-xl"
+                        />
+                      </div>
+                    ))}
                   </div>
                 ) : null}
               </div>

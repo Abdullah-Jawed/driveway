@@ -2,22 +2,30 @@ import { Suspense } from "react";
 
 import { AccountCard } from "@/components/settings/account-card";
 import { CatalogEditor } from "@/components/settings/catalog-editor";
+import { CountriesEditor } from "@/components/settings/countries-editor";
 import { ServiceAreasEditor } from "@/components/settings/service-areas";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/auth";
 import { getFullCatalog } from "@/lib/queries/catalog";
-import { getLocationTree, getServiceAreas } from "@/lib/queries/locations";
+import { getCountries, getCountryRows } from "@/lib/queries/countries";
+import { currenciesInUse } from "@/lib/countries";
+import { getCustomAreas, getLocationTree, getServiceAreas } from "@/lib/queries/locations";
 
 export const metadata = { title: "Settings" };
 
 async function SettingsPanels() {
-  const [catalog, tree, areas, user] = await Promise.all([
+  const [catalog, tree, areas, countries, countryRows, ownAreas, user] = await Promise.all([
     getFullCatalog(),
     getLocationTree(),
     getServiceAreas(),
+    getCountries(),
+    getCountryRows(),
+    getCustomAreas(),
     getCurrentUser(),
   ]);
+
+  const currencies = currenciesInUse(countries);
 
   return (
     <div className="reveal space-y-6">
@@ -26,11 +34,11 @@ async function SettingsPanels() {
         title="Services"
         description="What goes in the Service field, with the price that fills in by itself for each currency."
         namePlaceholder="Interior + Exterior"
+        currencies={currencies}
         items={catalog.services.map((service) => ({
           id: service.id,
           name: service.name,
-          price_nzd: Number(service.default_price_nzd),
-          price_usd: Number(service.default_price_usd),
+          prices: service.prices ?? {},
           is_active: service.is_active,
         }))}
       />
@@ -40,11 +48,11 @@ async function SettingsPanels() {
         title="Add-ons"
         description="Extras that can be ticked on a booking. Leave a price at 0 to type it per job."
         namePlaceholder="Seats shampoo"
+        currencies={currencies}
         items={catalog.addons.map((addon) => ({
           id: addon.id,
           name: addon.name,
-          price_nzd: Number(addon.price_nzd),
-          price_usd: Number(addon.price_usd),
+          prices: addon.prices ?? {},
           is_active: addon.is_active,
         }))}
       />
@@ -63,6 +71,8 @@ async function SettingsPanels() {
           is_active: technician.is_active,
         }))}
       />
+
+      <CountriesEditor countries={countryRows} ownAreas={ownAreas} />
 
       <ServiceAreasEditor tree={tree} areas={areas} />
 

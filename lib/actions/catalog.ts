@@ -20,8 +20,8 @@ export type CatalogResult = { ok?: boolean; error?: string };
 const rowSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(2, "Name is required").max(80),
-  price_nzd: z.number().min(0).max(100000).optional(),
-  price_usd: z.number().min(0).max(100000).optional(),
+  /** { NZD: 230, USD: 230 } — one price per currency we work in. */
+  prices: z.record(z.string().regex(/^[A-Z]{3}$/), z.number().min(0).max(100000)).optional(),
   phone: z.string().trim().max(40).optional(),
   is_active: z.boolean(),
   sort_order: z.number().int().min(0).max(999).optional(),
@@ -37,8 +37,8 @@ function revalidateCatalog() {
 }
 
 /**
- * Each table is written through its own call: the three have different price
- * columns, and a dynamic table name would leave the payload untyped.
+ * Each table is written through its own call: a dynamic table name would leave
+ * the payload untyped.
  */
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -64,8 +64,7 @@ async function writeRow(
       name: row.name,
       is_active: row.is_active,
       sort_order: row.sort_order ?? index,
-      default_price_nzd: row.price_nzd ?? 0,
-      default_price_usd: row.price_usd ?? 0,
+      prices: row.prices ?? {},
     };
     return row.id
       ? (await supabase.from("services").update(payload).eq("id", row.id)).error
@@ -76,8 +75,7 @@ async function writeRow(
     name: row.name,
     is_active: row.is_active,
     sort_order: row.sort_order ?? index,
-    price_nzd: row.price_nzd ?? 0,
-    price_usd: row.price_usd ?? 0,
+    prices: row.prices ?? {},
   };
   return row.id
     ? (await supabase.from("addons").update(payload).eq("id", row.id)).error

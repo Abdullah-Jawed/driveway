@@ -5,7 +5,6 @@ import { z } from "zod";
 
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { currencyForCountry } from "@/lib/format";
 import {
   bookingFormSchema,
   type BookingFormValues,
@@ -43,7 +42,8 @@ function toRow(values: z.output<typeof bookingFormSchema>) {
     state: values.state,
     postcode: values.postcode?.trim() ? values.postcode.trim() : null,
     country: values.country,
-    currency: currencyForCountry(values.country),
+    // No currency: the database reads it off the country, so a booking can
+    // never be filed under the wrong money however this row was built.
     vehicle: values.vehicle,
     service_name: values.service_name,
     addons: values.addons,

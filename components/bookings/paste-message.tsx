@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  currencyForCountry,
   formatDate,
   formatMoney,
   formatPhone,
@@ -24,6 +23,7 @@ import {
 } from "@/lib/format";
 import { parseBookingMessage, type ParsedBooking } from "@/lib/bookings/parse-message";
 import type { ServiceArea } from "@/lib/queries/locations";
+import { currencyFor, type Country } from "@/lib/countries";
 
 const EXAMPLE = `Name : Slader Niue
 Address : 79 Avon Road, Clifton, Invercargill 9812
@@ -41,6 +41,7 @@ Time : 9:00AM`;
  */
 export function PasteMessage({
   areas,
+  countries,
   services,
   today,
   defaultCountry,
@@ -48,6 +49,7 @@ export function PasteMessage({
 }: {
   /** The places we work, so a city in the address is recognised. */
   areas: ServiceArea[];
+  countries: Country[];
   services: string[];
   /** Today in the booking's own timezone, for "tomorrow" and missing years. */
   today: string;
@@ -72,8 +74,8 @@ export function PasteMessage({
   }, [areas, result.values.city, defaultCountry]);
 
   const rows = useMemo(
-    () => describe(result.values, country),
-    [result.values, country],
+    () => describe(result.values, country, countries),
+    [result.values, country, countries],
   );
 
   const apply = () => {
@@ -160,8 +162,8 @@ export function PasteMessage({
 }
 
 /** The parsed values as a person reads them, not as the form stores them. */
-function describe(values: ParsedBooking, country: string) {
-  const currency = currencyForCountry(country);
+function describe(values: ParsedBooking, country: string, countries: Country[]) {
+  const currency = currencyFor(countries, country);
   const rows: { label: string; value: string }[] = [];
   const add = (label: string, value?: string) => {
     if (value) rows.push({ label, value });

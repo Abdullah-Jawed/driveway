@@ -4,33 +4,35 @@ import { BookingCalendar } from "@/components/calendar/booking-calendar";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { todayInTimezone } from "@/lib/format";
-import { getLocationTree, getServiceAreas } from "@/lib/queries/locations";
+import { getLocationTree, getServiceAreas, timezoneFor } from "@/lib/queries/locations";
+import { getCountries } from "@/lib/queries/countries";
 
 export const metadata = { title: "Calendar" };
 
 async function CalendarView() {
-  const [tree, serviceAreas] = await Promise.all([getLocationTree(), getServiceAreas()]);
+  const [tree, serviceAreas, configured] = await Promise.all([
+    getLocationTree(),
+    getServiceAreas(),
+    getCountries(),
+  ]);
 
   // "Today" belongs to the place the work happens, not to whoever is looking
   // at the screen: the owner can be in a third country, and in Texas it is
   // still yesterday while New Zealand is a day ahead.
-  const countries = [...new Set(serviceAreas.map((area) => area.country))];
+  const countries = configured.length
+    ? configured.map((country) => country.name)
+    : [...new Set(serviceAreas.map((area) => area.country))];
   const todayByCountry: Record<string, string> = {};
   for (const name of countries) {
     const area = serviceAreas.find((entry) => entry.country === name);
-    const timezone =
-      tree.countries
-        .find((country) => country.name === name)
-        ?.states.find((state) => state.name === area?.state)
-        ?.cities.find((city) => city.name === area?.city)?.timezone ?? "Pacific/Auckland";
-    todayByCountry[name] = todayInTimezone(timezone);
+    todayByCountry[name] = todayInTimezone(timezoneFor(tree, name, area?.city, configured));
   }
 
   return (
     <div className="reveal">
       <BookingCalendar
         todayByCountry={todayByCountry}
-        defaultCountry={countries[0] ?? "New Zealand"}
+        defaultCountry={countries[0] ?? ""}
         countries={countries}
       />
     </div>

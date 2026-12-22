@@ -91,22 +91,52 @@ export function toTimeInputValue(time: string): string {
 /* Money — NZD and USD are never mixed                                        */
 /* -------------------------------------------------------------------------- */
 
-export const CURRENCY_SYMBOL: Record<CurrencyCode, string> = { NZD: "$", USD: "$" };
+/**
+ * The symbol for any ISO-4217 code, asked of the platform rather than kept in
+ * a table we would have to extend for every new country. "narrowSymbol" is
+ * what gives "$" for AUD instead of "A$", which is what the dashboard wants:
+ * each block already says which currency it is in, and the two are never added
+ * together.
+ */
+const symbols = new Map<string, string>();
 
-export function currencyForCountry(country: string): CurrencyCode {
-  return country === "New Zealand" ? "NZD" : "USD";
+export function currencySymbol(currency: CurrencyCode): string {
+  const code = (currency || "").toUpperCase();
+  if (!code) return "$";
+  const cached = symbols.get(code);
+  if (cached) return cached;
+
+  let symbol = code;
+  try {
+    const parts = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency: code,
+      currencyDisplay: "narrowSymbol",
+    }).formatToParts(0);
+    symbol = parts.find((part) => part.type === "currency")?.value ?? code;
+  } catch {
+    // Not a currency Intl knows: show the code itself, e.g. "XYZ 40".
+    symbol = code;
+  }
+
+  // A code standing in for a symbol needs air between it and the number.
+  if (/^[A-Z]{3}$/.test(symbol)) symbol = `${symbol} `;
+  symbols.set(code, symbol);
+  return symbol;
 }
 
 /** 260 -> "$260" · 260.5 -> "$260.50" */
 export function formatMoney(amount: number, currency: CurrencyCode = "NZD"): string {
   const rounded = Math.round(amount * 100) / 100;
   const body = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
-  return `${CURRENCY_SYMBOL[currency]}${body}`;
+  return `${currencySymbol(currency)}${body}`;
 }
 
-/** 260 -> "NZD 260" — use wherever both currencies can appear side by side. */
+/** 260 -> "NZD 260" — use wherever two currencies can appear side by side. */
 export function formatMoneyWithCode(amount: number, currency: CurrencyCode): string {
-  return `${currency} ${formatMoney(amount, currency).replace(CURRENCY_SYMBOL[currency], "")}`;
+  const rounded = Math.round(amount * 100) / 100;
+  const body = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+  return `${currency} ${body}`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -117,18 +147,54 @@ export function digitsOf(phone: string): string {
   return phone.replace(/\D/g, "");
 }
 
+/** How a country's numbers dial: its code, and the 0 a local number carries. */
+export type DialInfo = { phoneCode: string; trunkPrefix: string | null };
+
+/**
+ * Phone numbers are rendered deep inside list rows and search results, far
+ * from any place that could fetch a country — so the countries we work in
+ * register their dial codes here once per render on the server and once per
+ * load in the browser (see components/layout/country-dial-registry.tsx). The
+ * two original countries are the starting values, which also keeps the
+ * formatting honest if the table cannot be read.
+ */
+const dials = new Map<string, DialInfo>([
+  ["New Zealand", { phoneCode: "+64", trunkPrefix: "0" }],
+  ["USA", { phoneCode: "+1", trunkPrefix: null }],
+]);
+
+export function registerDialInfo(
+  entries: { name: string; phoneCode: string; trunkPrefix: string | null }[],
+) {
+  for (const entry of entries) {
+    if (!entry.name || !entry.phoneCode) continue;
+    dials.set(entry.name, { phoneCode: entry.phoneCode, trunkPrefix: entry.trunkPrefix });
+  }
+}
+
+export function dialInfoFor(country?: string | null): DialInfo | null {
+  if (!country) return null;
+  return dials.get(country) ?? null;
+}
+
 /** Display form: "0275248512" -> "027 524 8512", US -> "+1 432-553-0292". */
 export function formatPhone(phone: string, country?: string): string {
   const raw = phone.trim();
   const digits = digitsOf(raw);
+  const dial = dialInfoFor(country);
 
-  if (raw.startsWith("+1") || (country === "USA" && digits.length === 10)) {
+  // North American numbers read as +1 432-553-0292, written or not.
+  if (raw.startsWith("+1") || (dial?.phoneCode === "+1" && digits.length === 10)) {
     const d = digits.startsWith("1") ? digits.slice(1) : digits;
     if (d.length === 10) return `+1 ${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
     return raw;
   }
 
-  if (digits.startsWith("0") && digits.length >= 9 && digits.length <= 11) {
+  if (raw.startsWith("+")) return raw;
+
+  // Anywhere that keeps a trunk 0 — NZ, Australia, the UK — groups 3-3-rest.
+  const trunk = dial?.trunkPrefix ?? "0";
+  if (digits.startsWith(trunk) && digits.length >= 9 && digits.length <= 11) {
     return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`.trim();
   }
 
@@ -139,14 +205,24 @@ export function formatPhone(phone: string, country?: string): string {
 export function toInternationalPhone(phone: string, country: string): string {
   const raw = phone.trim();
   if (raw.startsWith("+")) return `+${digitsOf(raw)}`;
-  const digits = digitsOf(raw);
 
-  if (country === "New Zealand") {
-    return `+64${digits.replace(/^0/, "")}`;
+  const digits = digitsOf(raw);
+  const dial = dialInfoFor(country);
+  // An unknown country gets the digits as they were typed rather than a
+  // guessed country code: a wrong number is worse than an unlinked one.
+  if (!dial) return digits ? `+${digits}` : "";
+
+  const code = digitsOf(dial.phoneCode);
+  let local = digits;
+
+  if (dial.trunkPrefix && local.startsWith(dial.trunkPrefix)) {
+    local = local.slice(dial.trunkPrefix.length);
+  } else if (local.startsWith(code) && local.length > code.length + 6) {
+    // Already written with its country code.
+    return `+${local}`;
   }
-  if (digits.length === 10) return `+1${digits}`;
-  if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
-  return `+${digits}`;
+
+  return `+${code}${local}`;
 }
 
 export function telHref(phone: string, country: string): string {

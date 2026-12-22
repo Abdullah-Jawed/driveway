@@ -54,25 +54,30 @@ import {
   PAYMENT_STATUS_LABEL,
 } from "@/lib/validation/booking";
 import type { JobStatus } from "@/types/database";
+import { defaultTimeZone, findCountry, type Country } from "@/lib/countries";
 
 type Props = {
   filters: BookingFilters;
   tree: LocationTree;
+  countries: Country[];
   serviceAreas: ServiceArea[];
   technicians: { id: string; name: string }[];
 };
 
-/** NZ and Texas are a day apart, so "today" follows the country in view. */
-function timezoneFor(country: string | null) {
-  if (country === "New Zealand") return "Pacific/Auckland";
-  if (country === "USA") return "America/Chicago";
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "Pacific/Auckland";
+/**
+ * NZ and Texas are a day apart, so "today" follows the country in view — from
+ * that country's own clock in Settings, not from a list of names in here.
+ */
+function timezoneFor(countries: Country[], country: string | null) {
+  const match = findCountry(countries, country);
+  if (match) return match.timeZone;
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || defaultTimeZone(countries);
 }
 
 type Preset = { key: string; label: string; from: string; to: string };
 
-function buildPresets(country: string | null): Preset[] {
-  const today = todayInTimezone(timezoneFor(country));
+function buildPresets(countries: Country[], country: string | null): Preset[] {
+  const today = todayInTimezone(timezoneFor(countries, country));
   const asDate = parseLocalDate(today);
   const week = { weekStartsOn: 1 } as const;
 
@@ -103,7 +108,13 @@ function buildPresets(country: string | null): Preset[] {
   ];
 }
 
-export function BookingsFilterBar({ filters, tree, serviceAreas, technicians }: Props) {
+export function BookingsFilterBar({
+  filters,
+  tree,
+  countries,
+  serviceAreas,
+  technicians,
+}: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   // Only one of the two panels may exist: both render into a portal, where a
@@ -112,7 +123,10 @@ export function BookingsFilterBar({ filters, tree, serviceAreas, technicians }: 
   const [search, setSearch] = useState(filters.q ?? "");
   const searchRef = useRef(filters.q ?? "");
 
-  const presets = useMemo(() => buildPresets(filters.country), [filters.country]);
+  const presets = useMemo(
+    () => buildPresets(countries, filters.country),
+    [countries, filters.country],
+  );
   const count = activeFilterCount(filters);
 
   /** Any change rewrites the URL, so every view is shareable and survives a refresh. */
@@ -160,6 +174,7 @@ export function BookingsFilterBar({ filters, tree, serviceAreas, technicians }: 
     <FilterFields
       filters={filters}
       tree={tree}
+      countries={countries}
       serviceAreas={serviceAreas}
       technicians={technicians}
       apply={apply}
@@ -333,6 +348,7 @@ function PresetChip({
 function FilterFields({
   filters,
   tree,
+  countries,
   serviceAreas,
   technicians,
   apply,
@@ -354,14 +370,14 @@ function FilterFields({
             value={filters.from}
             onChange={(value) => apply({ from: value, to: filters.to ?? value })}
             placeholder="From"
-            timeZone={timezoneFor(filters.country)}
+            timeZone={timezoneFor(countries, filters.country)}
           />
           <DateField
             id="filter-to"
             value={filters.to}
             onChange={(value) => apply({ to: value, from: filters.from ?? value })}
             placeholder="To"
-            timeZone={timezoneFor(filters.country)}
+            timeZone={timezoneFor(countries, filters.country)}
           />
         </div>
       </div>

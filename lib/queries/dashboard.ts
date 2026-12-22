@@ -3,6 +3,8 @@ import "server-only";
 import { cache } from "react";
 
 import { getLocationTree, timezoneFor } from "@/lib/queries/locations";
+import { getCountries } from "@/lib/queries/countries";
+import { findCountry } from "@/lib/countries";
 import { createClient } from "@/lib/supabase/server";
 import { addDaysToDateString, parseLocalDate, todayInTimezone, toDateString } from "@/lib/format";
 import type { BookingRow, CurrencyCode, JobStatus } from "@/types/database";
@@ -124,9 +126,18 @@ export const getDashboardData = cache(async (): Promise<DashboardData> => {
   if (error) throw new Error(`Could not load the dashboard: ${error.message}`);
   const rows = (data ?? []) as unknown as BookingLite[];
 
-  const countries = [...new Set(rows.map((row) => row.country))].sort();
-  // New Zealand first: it is the busier side of the business.
-  if (countries.length === 0) countries.push("New Zealand");
+  // Every country we have taken a booking in, in the order Settings lists
+  // them — the busiest side of the business first — with anything unlisted
+  // after it. A configured country with no bookings yet is left out rather
+  // than shown as a block of zeroes.
+  const configured = await getCountries();
+  const order = new Map(configured.map((country, index) => [country.name, index]));
+  const countries = [...new Set(rows.map((row) => row.country))].sort((a, b) => {
+    const left = order.get(a) ?? Number.MAX_SAFE_INTEGER;
+    const right = order.get(b) ?? Number.MAX_SAFE_INTEGER;
+    return left === right ? a.localeCompare(b) : left - right;
+  });
+  if (countries.length === 0 && configured[0]) countries.push(configured[0].name);
 
   // The timezone comes from the city we actually work in, not from the
   // country's first alphabetical city: "USA" alone would resolve to Alabama,
@@ -142,7 +153,7 @@ export const getDashboardData = cache(async (): Promise<DashboardData> => {
   }
 
   const summaries: CountrySummary[] = countries.map((country) => {
-    const timeZone = timezoneFor(tree, country, busiestCity.get(country));
+    const timeZone = timezoneFor(tree, country, busiestCity.get(country), configured);
     const today = todayInTimezone(timeZone);
     const tomorrow = addDaysToDateString(today, 1);
     const { start: weekStart, end: weekEnd } = weekRange(today);
@@ -157,7 +168,12 @@ export const getDashboardData = cache(async (): Promise<DashboardData> => {
 
     const summary: CountrySummary = {
       country,
-      currency: country === "New Zealand" ? "NZD" : "USD",
+      // Off the bookings themselves where there are any: the currency is
+      // frozen on the row, so history reads back exactly as it was filed.
+      currency:
+        rows.find((row) => row.country === country)?.currency ??
+        findCountry(configured, country)?.currency ??
+        "",
       timeZone,
       today,
       tomorrow,
@@ -228,8 +244,6 @@ export const getDashboardData = cache(async (): Promise<DashboardData> => {
 
     return summary;
   });
-
-  summaries.sort((a, b) => (a.country === "New Zealand" ? -1 : b.country === "New Zealand" ? 1 : a.country.localeCompare(b.country)));
 
   const reschedule = rows
     .filter((row) => row.job_status === "reschedule")

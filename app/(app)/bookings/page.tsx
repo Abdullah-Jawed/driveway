@@ -21,6 +21,7 @@ import { formatDate } from "@/lib/format";
 import { getTechnicians } from "@/lib/queries/catalog";
 import { listAllBookings, listBookings } from "@/lib/queries/bookings";
 import { getLocationTree, getServiceAreas } from "@/lib/queries/locations";
+import { getCountries } from "@/lib/queries/countries";
 import { formatDayPlan } from "@/lib/whatsapp";
 
 export const metadata = { title: "Bookings" };
@@ -57,9 +58,10 @@ async function BookingsView({
 }) {
   const filters = parseFilters(await searchParams);
 
-  const [result, tree, serviceAreas, technicians] = await Promise.all([
+  const [result, tree, countries, serviceAreas, technicians] = await Promise.all([
     listBookings(filters),
     getLocationTree(),
+    getCountries(),
     getServiceAreas(),
     getTechnicians(),
   ]);
@@ -77,6 +79,7 @@ async function BookingsView({
       <BookingsFilterBar
         filters={filters}
         tree={tree}
+        countries={countries}
         serviceAreas={serviceAreas}
         technicians={technicians.map((technician) => ({
           id: technician.id,

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
+import { CountryDialCodes } from "@/components/layout/country-dial-codes";
 import { HeaderUser, HeaderUserSkeleton } from "@/components/layout/header-user";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { RouteProgress } from "@/components/layout/route-progress";
@@ -26,6 +27,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       >
         Skip to content
       </a>
+
+      {/* Before anything that renders a phone number. */}
+      <Suspense fallback={null}>
+        <CountryDialCodes />
+      </Suspense>
 
       {/* Reads the query string, so it needs a boundary of its own. */}
       <Suspense fallback={null}>

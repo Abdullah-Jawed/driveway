@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 
 import { createClient } from "@/lib/supabase/server";
+import { getCountries } from "@/lib/queries/countries";
 import type { LocationRow } from "@/types/database";
 
 export type ServiceArea = { country: string; state: string; city: string };
@@ -34,8 +35,15 @@ export const getLocations = cache(async (): Promise<LocationRow[]> => {
 });
 
 export const getLocationTree = cache(async (): Promise<LocationTree> => {
-  const rows = await getLocations();
+  const [rows, configured] = await Promise.all([getLocations(), getCountries()]);
   const countries = new Map<string, LocationTree["countries"][number]>();
+
+  // Configured countries lead, in their own order, and a brand-new one appears
+  // in the pickers before it has a single city — that is how its first city
+  // gets added.
+  for (const country of configured) {
+    countries.set(country.name, { name: country.name, code: country.code, states: [] });
+  }
 
   for (const row of rows) {
     let country = countries.get(row.country);
@@ -52,6 +60,17 @@ export const getLocationTree = cache(async (): Promise<LocationTree> => {
   }
 
   return { countries: [...countries.values()] };
+});
+
+/**
+ * The cities added from the app rather than seeded with it — the ones Settings
+ * offers to remove again. The seeded catalogue stays searchable underneath.
+ */
+export const getCustomAreas = cache(async (): Promise<ServiceArea[]> => {
+  const rows = await getLocations();
+  return rows
+    .filter((row) => row.is_custom)
+    .map((row) => ({ country: row.country, state: row.state, city: row.city }));
 });
 
 /**
@@ -86,15 +105,25 @@ export const getServiceAreas = cache(async (): Promise<ServiceArea[]> => {
   return areas;
 });
 
-/** Timezone of a city, falling back to the country default. */
-export function timezoneFor(tree: LocationTree, country: string, city?: string | null) {
+/**
+ * Timezone of a city, falling back to the state's, then the country's own
+ * default from Settings. Never a guess: "today" and "this week" are counted in
+ * this zone, so the wrong one moves jobs between days.
+ */
+export function timezoneFor(
+  tree: LocationTree,
+  country: string,
+  city?: string | null,
+  countries?: { name: string; timeZone: string }[],
+) {
+  const fallback = countries?.find((entry) => entry.name === country)?.timeZone;
   const countryNode = tree.countries.find((c) => c.name === country);
-  if (!countryNode) return "Pacific/Auckland";
+  if (!countryNode) return fallback ?? "Pacific/Auckland";
   if (city) {
     for (const state of countryNode.states) {
       const match = state.cities.find((c) => c.name === city);
       if (match) return match.timezone;
     }
   }
-  return countryNode.states[0]?.cities[0]?.timezone ?? "Pacific/Auckland";
+  return countryNode.states[0]?.cities[0]?.timezone ?? fallback ?? "Pacific/Auckland";
 }

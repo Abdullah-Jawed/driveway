@@ -6,7 +6,9 @@ import { FormSkeleton } from "@/components/bookings/form-skeleton";
 import { getBookingById } from "@/lib/queries/bookings";
 import { getAddons, getServices, getTechnicians } from "@/lib/queries/catalog";
 import { getLocationTree, getServiceAreas } from "@/lib/queries/locations";
-import { currencyForCountry, toTimeInputValue } from "@/lib/format";
+import { getCountries } from "@/lib/queries/countries";
+import { currencyFor } from "@/lib/countries";
+import { toTimeInputValue } from "@/lib/format";
 import type { BookingFormValues } from "@/lib/validation/booking";
 
 export const metadata = { title: "New booking" };
@@ -21,22 +23,23 @@ async function NewBookingForm({
   /** Booking to copy: /bookings/new?from=<id>, the "Duplicate" action. */
   from?: string;
 }) {
-  const [tree, serviceAreas, services, addons, technicians, source] = await Promise.all([
-    getLocationTree(),
-    getServiceAreas(),
-    getServices(),
-    getAddons(),
-    getTechnicians(),
-    from ? getBookingById(from) : null,
-  ]);
+  const [tree, countries, serviceAreas, services, addons, technicians, source] =
+    await Promise.all([
+      getLocationTree(),
+      getCountries(),
+      getServiceAreas(),
+      getServices(),
+      getAddons(),
+      getTechnicians(),
+      from ? getBookingById(from) : null,
+    ]);
 
   const firstService = services[0];
-  const defaultCountry = serviceAreas[0]?.country ?? "";
-  const defaultPrice = firstService
-    ? currencyForCountry(defaultCountry || "New Zealand") === "NZD"
-      ? Number(firstService.default_price_nzd)
-      : Number(firstService.default_price_usd)
-    : 0;
+  // The form opens with no country chosen, so the price it suggests is the one
+  // for wherever we work most — the first pinned service area.
+  const defaultCountry = serviceAreas[0]?.country ?? countries[0]?.name ?? "";
+  const defaultPrice =
+    Number(firstService?.prices?.[currencyFor(countries, defaultCountry)]) || 0;
 
   // A duplicate copies the customer, the car and the price — everything that
   // would be retyped — but never the old job's status, payment or notes.
@@ -87,6 +90,7 @@ async function NewBookingForm({
   return (
     <BookingForm
       tree={tree}
+      countries={countries}
       serviceAreas={serviceAreas}
       services={services}
       addons={addons}

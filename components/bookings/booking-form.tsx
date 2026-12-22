@@ -32,7 +32,8 @@ import {
   createBookingAction,
   updateBookingAction,
 } from "@/lib/actions/bookings";
-import { CURRENCY_SYMBOL, currencyForCountry, formatMoney, todayInTimezone } from "@/lib/format";
+import { currencySymbol, formatMoney, todayInTimezone } from "@/lib/format";
+import { currencyFor, defaultTimeZone, findCountry, type Country } from "@/lib/countries";
 import type { LocationTree, ServiceArea } from "@/lib/queries/locations";
 import {
   bookingFormSchema,
@@ -50,10 +51,8 @@ import type { ServiceRow, TechnicianRow } from "@/types/database";
 export type BookingFormProps = {
   tree: LocationTree;
   serviceAreas: ServiceArea[];
-  services: Pick<
-    ServiceRow,
-    "id" | "name" | "default_price_nzd" | "default_price_usd"
-  >[];
+  countries: Country[];
+  services: Pick<ServiceRow, "id" | "name" | "prices">[];
   addons: AddonOption[];
   technicians: Pick<TechnicianRow, "id" | "name">[];
   defaultValues: BookingFormValues;
@@ -88,6 +87,7 @@ const CANCELLATION_REASON_OPTIONS: ChipOption<
 
 export function BookingForm({
   tree,
+  countries,
   serviceAreas,
   services,
   addons,
@@ -134,18 +134,25 @@ export function BookingForm({
   const bookingDate = useWatch({ control, name: "booking_date" });
   const bookingTime = useWatch({ control, name: "booking_time" });
 
+  // Before a country is picked the form still has to price something, so it
+  // shows the money of wherever we work most — the first country in Settings,
+  // which is also where the suggested price came from.
   const currency = useMemo(
-    () => currencyForCountry(country || "New Zealand"),
-    [country],
+    () => currencyFor(countries, country) || countries[0]?.currency || "",
+    [countries, country],
   );
 
   const timeZone = useMemo(() => {
-    if (!country || !state || !city) return undefined;
-    return tree.countries
-      .find((entry) => entry.name === country)
-      ?.states.find((entry) => entry.name === state)
-      ?.cities.find((entry) => entry.name === city)?.timezone;
-  }, [tree, country, state, city]);
+    if (!country) return undefined;
+    const fromCity =
+      state && city
+        ? tree.countries
+            .find((entry) => entry.name === country)
+            ?.states.find((entry) => entry.name === state)
+            ?.cities.find((entry) => entry.name === city)?.timezone
+        : undefined;
+    return fromCity ?? findCountry(countries, country)?.timeZone;
+  }, [tree, countries, country, state, city]);
 
   const total = bookingTotal({
     service_price: Number(servicePrice) || 0,
@@ -216,7 +223,7 @@ export function BookingForm({
       }
     }
 
-    const nextCurrency = currencyForCountry(nextCountry || "New Zealand");
+    const nextCurrency = currencyFor(countries, nextCountry);
 
     if (parsed.service_name) {
       const service = services.find(
@@ -230,7 +237,7 @@ export function BookingForm({
     for (const name of parsed.addons ?? []) {
       const option = addons.find((item) => item.name.toLowerCase() === name.toLowerCase());
       if (option) {
-        const price = nextCurrency === "NZD" ? option.price_nzd : option.price_usd;
+        const price = option.prices?.[nextCurrency];
         picked.push({ name: option.name, price: Number(price) || 0 });
       } else {
         unknown.push(name);
@@ -269,10 +276,7 @@ export function BookingForm({
   const applyServiceDefaultPrice = (name: string, nextCountry = country) => {
     const service = services.find((item) => item.name === name);
     if (!service) return;
-    const price =
-      currencyForCountry(nextCountry || "New Zealand") === "NZD"
-        ? service.default_price_nzd
-        : service.default_price_usd;
+    const price = service.prices?.[currencyFor(countries, nextCountry)];
     setValue("service_price", Number(price) || 0, { shouldDirty: true });
   };
 
@@ -314,9 +318,10 @@ export function BookingForm({
           {bookingId ? null : (
             <PasteMessage
               areas={serviceAreas}
+              countries={countries}
               services={services.map((service) => service.name)}
-              today={todayInTimezone(timeZone ?? "Pacific/Auckland")}
-              defaultCountry={country || "New Zealand"}
+              today={todayInTimezone(timeZone ?? defaultTimeZone(countries))}
+              defaultCountry={country || countries[0]?.name || ""}
               onApply={applyParsed}
             />
           )}
@@ -763,11 +768,11 @@ function MoneyInput({
   currency,
   ref,
   ...props
-}: React.ComponentProps<"input"> & { currency: "NZD" | "USD" }) {
+}: React.ComponentProps<"input"> & { currency: string }) {
   return (
     <div className="relative">
       <span className="absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">
-        {CURRENCY_SYMBOL[currency]}
+        {currencySymbol(currency)}
       </span>
       <Input
         id={id}

@@ -641,17 +641,17 @@ on conflict (country, state, city) do update
 -- ---------------------------------------------------------------------------
 -- services — default price is editable on every booking
 -- ---------------------------------------------------------------------------
-insert into public.services (name, default_price_nzd, default_price_usd, sort_order)
-values ('Interior + Exterior', 230, 230, 1)
+insert into public.services (name, default_price_nzd, default_price_usd, prices, sort_order)
+values ('Interior + Exterior', 230, 230, '{"NZD": 230, "USD": 230}'::jsonb, 1)
 on conflict (name) do nothing;
 
 -- ---------------------------------------------------------------------------
 -- add-ons — price is typed per booking, so the defaults stay at 0
 -- ---------------------------------------------------------------------------
-insert into public.addons (name, price_nzd, price_usd, sort_order)
+insert into public.addons (name, price_nzd, price_usd, prices, sort_order)
 values
-  ('Seats shampoo', 0, 0, 1),
-  ('Carpet shampoo', 0, 0, 2)
+  ('Seats shampoo', 0, 0, '{"NZD": 0, "USD": 0}'::jsonb, 1),
+  ('Carpet shampoo', 0, 0, '{"NZD": 0, "USD": 0}'::jsonb, 2)
 on conflict (name) do nothing;
 
 -- ---------------------------------------------------------------------------

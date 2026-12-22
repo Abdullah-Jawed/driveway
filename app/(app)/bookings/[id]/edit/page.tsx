@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { getAddons, getServices, getTechnicians } from "@/lib/queries/catalog";
 import { getBookingById } from "@/lib/queries/bookings";
 import { getLocationTree, getServiceAreas } from "@/lib/queries/locations";
+import { getCountries } from "@/lib/queries/countries";
 import { toTimeInputValue } from "@/lib/format";
 import type { BookingFormValues } from "@/lib/validation/booking";
 
@@ -16,8 +17,9 @@ async function EditBookingForm({ id }: { id: string }) {
   const booking = await getBookingById(id);
   if (!booking) notFound();
 
-  const [tree, serviceAreas, services, addons, technicians] = await Promise.all([
+  const [tree, countries, serviceAreas, services, addons, technicians] = await Promise.all([
     getLocationTree(),
+    getCountries(),
     getServiceAreas(),
     getServices(),
     getAddons(),
@@ -49,6 +51,7 @@ async function EditBookingForm({ id }: { id: string }) {
   return (
     <BookingForm
       tree={tree}
+      countries={countries}
       serviceAreas={serviceAreas}
       services={services}
       addons={addons}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { createCustomCityAction } from "@/lib/actions/locations";
@@ -44,6 +44,10 @@ export function LocationPicker({
   showLabels?: boolean;
 }) {
   const [, startTransition] = useTransition();
+  // A state has no row of its own — it exists because a city sits in it. So a
+  // state typed here is held locally until its first city is saved, which is
+  // what makes a brand-new country usable: Australia -> Victoria -> Geelong.
+  const [draftStates, setDraftStates] = useState<string[]>([]);
 
   /** Flat list of every city with its parents — the index behind all three fields. */
   const cities = useMemo<CityEntry[]>(() => {
@@ -99,19 +103,29 @@ export function LocationPicker({
 
   const stateOptions: ComboOption[] = useMemo(() => {
     const options: ComboOption[] = [];
+    const seen = new Set<string>();
     for (const country of tree.countries) {
       if (value.country && country.name !== value.country) continue;
       for (const state of country.states) {
+        const id = key(country.name, state.name);
+        seen.add(id);
         options.push({
-          value: key(country.name, state.name),
+          value: id,
           label: state.code ? `${state.name} (${state.code})` : state.name,
           hint: value.country ? undefined : country.code ?? country.name,
-          pinned: pinnedStates.has(key(country.name, state.name)),
+          pinned: pinnedStates.has(id),
         });
       }
     }
+    // States typed in this session, still waiting for their first city.
+    for (const id of draftStates) {
+      const [country, state] = id.split("|");
+      if (seen.has(id)) continue;
+      if (value.country && country !== value.country) continue;
+      options.push({ value: id, label: state, pinned: true });
+    }
     return options;
-  }, [tree, value.country, pinnedStates]);
+  }, [tree, value.country, pinnedStates, draftStates]);
 
   const cityOptions: ComboOption[] = useMemo(
     () =>
@@ -153,6 +167,19 @@ export function LocationPicker({
   const selectCity = (option: ComboOption) => {
     const [country, state, city] = option.value.split("|");
     onChange({ country, state, city });
+  };
+
+  const addState = (name: string) => {
+    if (!value.country) {
+      toast.error("Pick the country first, then add the state.");
+      return;
+    }
+    const state = name.trim().replace(/\s+/g, " ");
+    if (!state) return;
+
+    setDraftStates((current) => [...new Set([...current, key(value.country, state)])]);
+    onChange({ country: value.country, state, city: "" });
+    toast.info(`Now add the first city in ${state}`);
   };
 
   const addCity = (name: string) => {
@@ -203,6 +230,8 @@ export function LocationPicker({
           value={value.state ? key(value.country, value.state) : null}
           onSelect={selectState}
           onClear={() => onChange({ ...value, state: "", city: "" })}
+          onCreate={addState}
+          createLabel={(name) => `Add “${name}” to ${value.country || "this country"}`}
         />
       </div>
 

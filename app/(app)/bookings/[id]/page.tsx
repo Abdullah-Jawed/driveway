@@ -21,6 +21,7 @@ import {
   whatsappHref,
 } from "@/lib/format";
 import { getBookingActivity, getBookingById } from "@/lib/queries/bookings";
+import { getCountries } from "@/lib/queries/countries";
 import { getTechnicians } from "@/lib/queries/catalog";
 import { formatAddressLine, formatBookingMessage, formatCustomerConfirmation } from "@/lib/whatsapp";
 
@@ -40,7 +41,12 @@ async function BookingDetail({ id }: { id: string }) {
   const booking = await getBookingById(id);
   if (!booking) notFound();
 
-  const [activity, technicians] = await Promise.all([getBookingActivity(id), getTechnicians()]);
+  // getCountries also settles how this booking's phone number dials.
+  const [activity, technicians] = await Promise.all([
+    getBookingActivity(id),
+    getTechnicians(),
+    getCountries(),
+  ]);
   const technician = technicians.find((entry) => entry.id === booking.assigned_technician_id);
 
   return (
@@ -197,7 +203,7 @@ function Money({
 }: {
   label: string;
   value: number;
-  currency: "NZD" | "USD";
+  currency: string;
 }) {
   return (
     <div className="flex items-baseline justify-between">
