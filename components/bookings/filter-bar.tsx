@@ -254,7 +254,7 @@ export function BookingsFilterBar({ filters, tree, serviceAreas, technicians }: 
             options={SORT_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
             value={filters.sort}
             onSelect={(option) => apply({ sort: option.value as BookingFilters["sort"] })}
-            onClear={() => apply({ sort: "date_asc" })}
+            onClear={() => apply({ sort: "date_desc" })}
           />
         </div>
 

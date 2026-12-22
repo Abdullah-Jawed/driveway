@@ -8,8 +8,8 @@ import type { CancellationReason, JobStatus, PaymentStatus } from "@/types/datab
 export const PAGE_SIZE = 25;
 
 export const SORT_OPTIONS = [
-  { value: "date_asc", label: "Soonest first" },
   { value: "date_desc", label: "Latest first" },
+  { value: "date_asc", label: "Soonest first" },
   { value: "created_desc", label: "Recently added" },
   { value: "amount_desc", label: "Highest amount" },
 ] as const;
@@ -43,7 +43,7 @@ export const EMPTY_FILTERS: BookingFilters = {
   reason: null,
   technician: null,
   q: null,
-  sort: "date_asc",
+  sort: "date_desc",
   page: 1,
 };
 
@@ -92,7 +92,7 @@ export function parseFilters(params: RawParams): BookingFilters {
       : null,
     technician: technician && UUID.test(technician) ? technician : null,
     q: read(params, "q")?.trim() || null,
-    sort: (SORT_OPTIONS.find((option) => option.value === sort)?.value ?? "date_asc") as SortKey,
+    sort: (SORT_OPTIONS.find((option) => option.value === sort)?.value ?? "date_desc") as SortKey,
     page: Number.isFinite(page) && page > 0 ? page : 1,
   };
 }
@@ -111,7 +111,7 @@ export function filtersToQuery(filters: BookingFilters): string {
   if (filters.reason) params.set("reason", filters.reason);
   if (filters.technician) params.set("technician", filters.technician);
   if (filters.q) params.set("q", filters.q);
-  if (filters.sort !== "date_asc") params.set("sort", filters.sort);
+  if (filters.sort !== "date_desc") params.set("sort", filters.sort);
   if (filters.page > 1) params.set("page", String(filters.page));
 
   return params.toString();
