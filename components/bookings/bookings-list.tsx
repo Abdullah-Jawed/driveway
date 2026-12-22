@@ -46,7 +46,7 @@ export function BookingsList({ rows }: { rows: BookingRow[] }) {
                     {formatTime(booking.booking_time)}
                   </p>
                 </TableCell>
-                <TableCell className="py-3">
+                <TableCell className="max-w-56 py-3 whitespace-normal">
                   <Link href={`/bookings/${booking.id}`} className="font-medium hover:underline">
                     {booking.customer_name}
                   </Link>
@@ -54,7 +54,7 @@ export function BookingsList({ rows }: { rows: BookingRow[] }) {
                     {formatPhone(booking.phone, booking.country)}
                   </p>
                 </TableCell>
-                <TableCell className="py-3">
+                <TableCell className="max-w-48 py-3 whitespace-normal">
                   <p>{booking.vehicle}</p>
                   <p className="text-sm text-muted-foreground">
                     {booking.service_name}

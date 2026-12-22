@@ -273,12 +273,23 @@
   }
 }
 
-/* Radix sets this while scroll is locked and compensates for the scrollbar by
-   putting 15px of margin on <body>. The gutter above already holds that space,
-   so the compensation only shoves the page sideways. `html body` outranks the
-   library's own `body[data-scroll-locked]` rule, which is injected into <head>
-   after this stylesheet and would otherwise win on order. */
+/* Radix locks the page scroll with `overflow: hidden` on <body> and compensates
+   for the scrollbar with 15px of margin. Both need undoing here. `html body`
+   outranks the library's own `body[data-scroll-locked]` rule, which is injected
+   into <head> after this stylesheet and would otherwise win on order.
+
+   - overflow: `hidden` turns <body> into a scroll container, and a scroll
+     container is exactly what `position: sticky` measures itself against. So
+     the moment any menu, select or dialog opened, the sticky app header
+     stopped following the viewport and jumped up by the current scroll
+     offset — off the screen. `clip` clips the same content WITHOUT creating
+     that scroll container, so the header stays put. The lock loses nothing:
+     the page scroll belongs to <html> here, and the library stops wheel and
+     touch in JavaScript, not with this declaration.
+   - padding/margin: the gutter reserved on <html> already holds the
+     scrollbar's space, so the compensation would only shove the page sideways. */
 html body[data-scroll-locked] {
+  overflow: clip !important;
   padding-right: 0 !important;
   margin-right: 0 !important;
 }
