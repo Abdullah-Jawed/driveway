@@ -91,12 +91,15 @@ export function CountriesEditor({
     }));
   }, [countries]);
 
+  /** country -> state -> cities, so a whole state can go in one click. */
   const areasByCountry = useMemo(() => {
-    const map = new Map<string, OwnArea[]>();
+    const map = new Map<string, Map<string, string[]>>();
     for (const area of ownAreas) {
-      const list = map.get(area.country) ?? [];
-      list.push(area);
-      map.set(area.country, list);
+      const states = map.get(area.country) ?? new Map<string, string[]>();
+      const cities = states.get(area.state) ?? [];
+      cities.push(area.city);
+      states.set(area.state, cities);
+      map.set(area.country, states);
     }
     return map;
   }, [ownAreas]);
@@ -159,14 +162,16 @@ export function CountriesEditor({
     });
   };
 
-  const removeArea = (area: OwnArea) => {
+  const removeArea = (area: { country: string; state: string; city?: string }) => {
     startTransition(async () => {
       const result = await deleteAreaAction(area);
       if (result.error) {
         toast.error(result.error);
         return;
       }
-      toast.success(`${area.city} removed from ${area.state}`);
+      toast.success(
+        area.city ? `${area.city} removed from ${area.state}` : `${area.state} removed`,
+      );
     });
   };
 
@@ -182,7 +187,7 @@ export function CountriesEditor({
 
       <ul className="space-y-3">
         {rows.map((row, index) => {
-          const areas = areasByCountry.get(row.name) ?? [];
+          const states = [...(areasByCountry.get(row.name) ?? new Map<string, string[]>())];
           return (
             <li key={row.id ?? `new-${index}`} className="rounded-xl border border-border bg-white p-3">
               <div className="grid gap-3">
@@ -282,31 +287,44 @@ export function CountriesEditor({
                   </p>
                 </div>
 
-                {areas.length > 0 ? (
-                  <div className="space-y-2 rounded-xl bg-slate-50 p-3">
-                    <p className="text-xs font-medium text-slate-700">Cities you added</p>
-                    <ul className="flex flex-wrap gap-2">
-                      {areas.map((area) => (
-                        <li
-                          key={`${area.state}-${area.city}`}
-                          className="flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 py-1 text-sm"
-                        >
-                          <span>
-                            {area.city}
-                            <span className="text-muted-foreground"> · {area.state}</span>
-                          </span>
+                {states.length > 0 ? (
+                  <div className="space-y-3 rounded-xl bg-slate-50 p-3">
+                    <p className="text-xs font-medium text-slate-700">Areas you added</p>
+                    {states.map(([state, cities]) => (
+                      <div key={state} className="space-y-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-medium text-slate-900">{state}</span>
                           <button
                             type="button"
-                            onClick={() => removeArea(area)}
+                            onClick={() => removeArea({ country: row.name, state })}
                             disabled={pending}
                             className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
-                            aria-label={`Remove ${area.city} from ${area.state}`}
+                            aria-label={`Remove ${state} and its cities`}
                           >
                             <Trash2 className="size-3.5" />
                           </button>
-                        </li>
-                      ))}
-                    </ul>
+                        </div>
+                        <ul className="flex flex-wrap gap-2">
+                          {cities.map((city) => (
+                            <li
+                              key={city}
+                              className="flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 py-1 text-sm"
+                            >
+                              <span>{city}</span>
+                              <button
+                                type="button"
+                                onClick={() => removeArea({ country: row.name, state, city })}
+                                disabled={pending}
+                                className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
+                                aria-label={`Remove ${city} from ${state}`}
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
                     <p className="text-xs text-muted-foreground">
                       Past bookings keep their city — removing one only takes it out of the pickers.
                     </p>
