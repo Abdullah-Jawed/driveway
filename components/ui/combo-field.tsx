@@ -70,12 +70,15 @@ export function ComboField({
   restHeading?: string;
   /** A clear (x) button on the trigger. Off for required fields. */
   clearable?: boolean;
-  /** Search box. Defaults to on once the list is long enough to need it. */
+  /** Search box. Defaults to on for a long list, and for any list you can add to. */
   searchable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const showSearch = searchable ?? options.length >= 8;
+  // A list you can add to always gets its box, however short it is: the
+  // "Add ..." row only appears once something has been typed, so without the
+  // box a six-city state like Arkansas could never be added to at all.
+  const showSearch = searchable ?? (options.length >= 8 || Boolean(onCreate));
 
   const selected = useMemo(
     () => options.find((option) => option.value === value) ?? null,
